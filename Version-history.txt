@@ -1,0 +1,4 @@
+667b1c2855823adc4491fb7fd59f3da8e7f86860 2026-12-29T10:42:49+03:00 Train energy predictor and compare three charging policies
+a7ef4edb1d13622aea5ce6c9e5940a3595a93ff8 2026-12-29T10:46:51+03:00 Add interactive Lusail simulation, charger timeline and rider protection
+ae39141be4fc2665d7be9492bc71deb12032e2eb 2026-12-29T10:55:43+03:00 Verify 504 cases and document energy accounting, data and limitations
+032ac2cd8387ce2a6b4b95f3c5b8891b0d9abed7 2026-12-29T11:03:18+03:00 Prepare the simulator for GitHub Pages and document offline use
