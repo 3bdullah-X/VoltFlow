@@ -34,6 +34,7 @@ function render(){
  $('margin').textContent=(c.buffer===1?'Restore':'Disable')+' 8% forecast margin';
  const errors=Object.values(results).flatMap(s=>s.rows.filter(x=>decision(x)==='Reserve check failed').map(x=>x.id));
  $('error').textContent=errors.length?'Failed reserve checks across plans: '+[...new Set(errors)].join(', '):'All planned departures pass the reserve check.';
+ revealPlan(flow);
  display();
 }
 function display(){
@@ -68,5 +69,49 @@ $('export').onclick=()=>download('VoltFlow-comparison.csv',[['policy','temperatu
 $('dataset').onclick=()=>download('VoltFlow-data.csv',[['split','km','min','temp','pax','kWh','predicted_kWh'],...[train,test].flatMap((d,i)=>d.map(x=>[i?'test':'train',x.km,x.min,x.temp,x.pax,x.kWh,predict(x)]))]);
 document.addEventListener('click',e=>{const id=e.target.dataset.bus;if(id){focusID=id;display();if(e.target.classList.contains('ticket'))$('explain').scrollIntoView({block:'center'})}});
 $('model').innerHTML='<div>Training journeys<b>1,200</b></div><div>Test error · regression<b>'+mae.toFixed(2)+' kWh</b></div><div>Test error · distance only<b>'+naiveMae.toFixed(2)+' kWh</b></div>';
-loadScenario('outage');
+// Present the optimizer's schedule in plain language. No network request or text model.
+const advice=document.createElement('div');
+advice.id='advice';advice.setAttribute('role','status');advice.setAttribute('aria-live','polite');
+document.querySelector('.hero').append(advice);
+const style=document.createElement('style');
+style.textContent=`
+.hero{row-gap:16px;position:relative;overflow:hidden}
+#loader{position:absolute;left:0;bottom:0;background:linear-gradient(90deg,transparent,#67ecc1,transparent);width:65%;height:3px;pointer-events:none}
+#advice{grid-column:1/-1;display:flex;gap:14px;align-items:center;border-top:1px solid #365060;padding-top:13px;min-height:61px;font-size:14px;color:#f2faf9;line-height:1.42}
+#advice b{color:#8ff7d7;display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px}
+#advice svg{width:20px;height:20px;flex-shrink:0}
+#advice .vfword{display:inline-block}
+#bars .metric:last-child span{color:#8ff7d7;font-weight:650}
+#bars .metric:last-child i{transform-origin:left}
+@media(max-width:700px){#advice{flex-direction:column;align-items:start;gap:5px}}
+`;document.head.append(style);
+const beam=document.createElement('span');beam.id='loader';beam.style.opacity=0;advice.parentElement.append(beam);
+function revealPlan(s){
+ const now=s.plan.filter(j=>j.start===0).sort((a,b)=>a.port-b.port);
+ const start=now.map(j=>j.id+' for '+j.end+' min');
+ const slots=start.join(' and ');
+ const failed=s.rows.filter(x=>decision(x)==='Reserve check failed');
+ let line=now.length?'Start '+(start.length===3?start.slice(0,2).join(', ')+' and '+start[2]:slots)+'. ':'';
+ if(!s.ports)line='All chargers are offline. ';
+ else if(!now.length)line=s.missed?'No additional bus can charge in time. ':'No charging is needed. ';
+ line+=s.served+' of '+s.total+' riders can leave on time.';
+ if(failed.length)line+=' Hold '+failed.map(x=>x.id).join(', ')+' for a reserve check.';
+ advice.innerHTML='<b><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9M19 0q.5 5 5 5-4.5.5-5 5-.5-4.5-5-5 4.5-.5 5-5"/></svg>VoltFlow AI</b>';
+ const copy=document.createElement('span');copy.setAttribute('aria-label',line);advice.append(copy);
+ const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof copy.animate==='function';
+ for(const [i,word] of line.split(' ').entries()){
+  const part=document.createElement('span');part.textContent=word;part.className='vfword';part.setAttribute('aria-hidden','true');copy.append(part,' ');
+  if(motion)part.animate([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:210,delay:Math.min(i*28,690),fill:'backwards',easing:'ease-out'});
+ }
+ const badge=document.querySelector('#bars .metric:last-child span');badge.textContent='VoltFlow AI';
+ if(motion){
+  beam.getAnimations().forEach(a=>a.cancel());
+  beam.animate([{transform:'translateX(-100%)',opacity:0},{opacity:1,offset:.45},{transform:'translateX(160%)',opacity:0}],{duration:900});
+  document.querySelector('#bars .metric:last-child i').animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:670,easing:'ease-out'});
+  document.querySelector('#compare .best').animate([{backgroundColor:'#b2f5db'},{backgroundColor:'#e5f8f2'}],{duration:850});
+  $('delta').getAnimations().forEach(a=>a.cancel());
+  $('delta').animate([{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:380});
+ }
+}
 
+loadScenario('outage');
